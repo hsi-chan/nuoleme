@@ -29,8 +29,27 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Android 35 SDK packages
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Locate Android SDK and install packages
+        run: |
+          set -euo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-<unset>}"
+          SDK_DIR=""
+          for d in "${ANDROID_HOME:-}" /usr/local/lib/android/sdk /opt/android-sdk "$HOME/android-sdk"; do
+            if [ -n "$d" ] && [ -x "$d/cmdline-tools/latest/bin/sdkmanager" ]; then
+              SDK_DIR="$d"
+              break
+            fi
+          done
+          if [ -z "$SDK_DIR" ]; then
+            echo "::error::sdkmanager not found in common locations"
+            ls -la /usr/local/lib/android 2>/dev/null || true
+            exit 1
+          fi
+          echo "Using SDK at $SDK_DIR"
+          yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          echo "sdk.dir=$SDK_DIR" > local.properties
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
